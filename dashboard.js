@@ -33,7 +33,7 @@ function dietz(D,active=false){
   const r=weighted>0?realized/weighted:null;
   return {weighted,gain,realized,annual:r!==null&&r>-1&&period>0?(1+r)**(365/period)-1:null};
 }
-function renderOverview(D,{money,pct,cls,val,esc}){
+function renderOverview(D,{money,pct,cls,val,esc},valuation){
   const S=D.summary,$=id=>document.getElementById(id),a=dietz(D),b=dietz(D,true),net=S.value-S.deposits;
   const signed=n=>n==null?'—':(n>0?'+':'')+money(n);
   const metric=(name,num,sub='',color='',wide=false)=>'<div class="metric'+(wide?' metric-wide':'')+'"><small>'+name+'</small><strong class="'+color+'">'+num+'</strong>'+(sub?'<small>'+sub+'</small>':'')+'</div>';
@@ -80,6 +80,7 @@ function renderOverview(D,{money,pct,cls,val,esc}){
   const positions=D.cards.filter(c=>c.quantity>0).sort((a,b)=>(b.unrealized??-Infinity)-(a.unrealized??-Infinity));
   $('openReturns').innerHTML=positions.map(c=>'<tr><td>'+esc(c.ticker)+'</td><td>'+c.quantity+'</td><td>'+money(c.value)+'</td><td>'+money(c.brokerageBasis)+'</td><td>'+(c.unrealized==null?'—':val(c.unrealized))+'</td><td>'+pct(c.brokerageBasis>0?c.unrealized/c.brokerageBasis:null)+'</td></tr>').join('');
   renderPortfolio(D,{money,pct,esc,metric});
+  renderValuation(D,valuation,{money,pct,esc});
   const ranked=[...D.cards].sort((a,b)=>b.net-a.net);
   const active=D.sales.filter(s=>s.ticker!=='SGOV'),wins=active.filter(s=>s.pnl>0),top=ranked.slice(0,3),sg=D.cards.find(c=>c.ticker==='SGOV'),worst=ranked.at(-1);
   const notes=[['主要盈利来源',top.length?top.map(c=>c.ticker).join('、')+' 累计贡献 '+money(sum(top,c=>c.net))+'。':'暂无交易数据。'],['风险暴露',worst?worst.ticker+' 累计贡献 '+money(worst.net)+'，当前浮盈亏 '+money(worst.unrealized)+'。':'暂无数据。'],['资金储备',sg?'SGOV 当前占 '+pct(S.value?sg.value/S.value:null)+'，累计贡献 '+money(sg.net)+'。':'未持有 SGOV。'],['胜率与纪律',active.length?'非 SGOV 卖单胜率 '+pct(wins.length/active.length)+'，平均持有 '+(sum(active,s=>s.days??0)/active.length).toFixed(0)+' 天（FIFO 估算）。':'暂无非 SGOV 卖单。'],['成本口径差异','券商成本推算已实现 '+money(S.realized)+'，FIFO '+money(S.fifoRealized)+'。']];
@@ -88,12 +89,12 @@ function renderOverview(D,{money,pct,cls,val,esc}){
 if(typeof module!=='undefined')module.exports={analyze,dietz};
 
 const roles = {
-  reserve: {name:'流动性储备', color:'#8d9baa', shock:0},
-  core: {name:'核心指数', color:'#709de5', shock:10},
-  defensive: {name:'防御权益', color:'#47b99c', shock:7},
-  growth: {name:'成长权益', color:'#ba91f1', shock:20},
-  satellite: {name:'高风险卫星仓', color:'#eaa85e', shock:30},
-  unknown: {name:'待分类', color:'#71717a', shock:0}
+  reserve: {name:'流动性储备', color:'#8d9baa'},
+  core: {name:'核心指数', color:'#709de5'},
+  defensive: {name:'防御权益', color:'#47b99c'},
+  growth: {name:'成长权益', color:'#ba91f1'},
+  satellite: {name:'高风险卫星仓', color:'#eaa85e'},
+  unknown: {name:'待分类', color:'#71717a'}
 };
 const roleTickers = {
   reserve:['CUR:USD','SGOV'],
@@ -133,18 +134,88 @@ function renderPortfolio(D,{money,pct,esc,metric}){
   const roleRows=Object.entries(roles).filter(([key])=>p.weights[key]>0).map(([key,r])=>({label:r.name,value:p.weights[key]*p.total,color:r.color}));
   pie('rolePie',roleRows);
   pie('tickerPie',p.positions.map((x,i)=>({label:x.ticker==='CUR:USD'?'现金 USD':x.ticker,value:x.value,color:palette[i%palette.length]})));
-  const included=Object.keys(roles).filter(k=>p.weights[k]>0&&k!=='unknown');
-  $('scenarioInputs').innerHTML=included.map(k=>'<label>'+roles[k].name+' % <input type="number" min="-100" max="300" step="1" data-role="'+k+'" value="'+roles[k].shock+'"></label>').join('');
   $('allocationRules').innerHTML='配置评分 '+(p.score==null?'—':Math.round(p.score))+' / 100。单一发行人占比 '+pct(p.largest)+' · '+p.parts[0].toFixed(1)+'/40（20%以内满分，40%降到零）；核心指数＋储备 '+pct(p.foundation)+' · '+p.parts[1].toFixed(1)+'/30（40%满分）；高风险卫星仓 '+pct(p.weights.satellite)+' · '+p.parts[2].toFixed(1)+'/30（5%满分，20%降到零）。除单一发行人 20% 使用示例仓位上限，其余阈值是看板默认值。';
-  function updateScores(){
-    const inputs=[...$('scenarioInputs').querySelectorAll('input')];
-    const valid=inputs.every(x=>x.value!==''&&Number.isFinite(x.valueAsNumber)&&x.checkValidity());
-    const complete=p.total>0&&p.weights.unknown===0;
-    const shock=valid&&complete?sum(inputs,x=>p.weights[x.dataset.role]*x.valueAsNumber/100):null;
-    $('portfolioScores').innerHTML=metric('上涨潜力 · 情景分',shock==null?'—':Math.round(clamp(shock/.15)*100)+' / 100',shock==null?(p.weights.unknown?'存在待分类持仓':'请检查情景输入'):'全账户情景涨幅 '+pct(shock))+
-      metric('持仓合理性 · 配置分',p.score==null||p.weights.unknown>0?'—':Math.round(p.score)+' / 100',p.weights.unknown?'存在待分类持仓':'直接集中度、核心与储备、卫星仓');
-  }
-  $('scenarioInputs').addEventListener('input',updateScores);
-  updateScores();
+  $('portfolioScores').innerHTML=metric('持仓合理性 · 配置分',p.score==null||p.weights.unknown>0?'—':Math.round(p.score)+' / 100',p.weights.unknown?'存在待分类持仓':'直接集中度、核心与储备、卫星仓');
 }
 if(typeof module!=='undefined')module.exports.portfolioAllocation=portfolioAllocation;
+
+async function loadValuation() {
+  try {
+    const response=await fetch('./valuation-data.json',{cache:'no-store'});
+    if(response.status===404)return {data:null};
+    if(!response.ok)return {error:'估值文件读取失败（HTTP '+response.status+'）。'};
+    const data=await response.json();
+    if(!data||!data.tickers||typeof data.tickers!=='object'||Array.isArray(data.tickers)){
+      return {error:'估值文件需要包含 tickers 对象。'};
+    }
+    return {data};
+  } catch {
+    return {error:'无法读取 valuation-data.json，请检查文件格式。'};
+  }
+}
+
+const valuationScenarios=['当前估值延续','历史中位','历史偏高 P90','历史峰值'];
+const positiveNumber = n => typeof n==='number' && Number.isFinite(n) && n>0;
+const dateOnly = s => typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s));
+
+function valuationCases(holding, input, snapshotDate) {
+  if(!input||!positiveNumber(holding.price)||!positiveNumber(input.forwardEps)||
+     !dateOnly(input.asOf)||!dateOnly(snapshotDate)||input.asOf>snapshotDate)return null;
+  const history=new Map();
+  for(const item of Array.isArray(input.history)?input.history:[]){
+    if(item&&dateOnly(item.date)&&item.date<=input.asOf&&positiveNumber(item.forwardPe)){
+      history.set(item.date,item.forwardPe);
+    }
+  }
+  const rows=[...history].sort((a,b)=>a[1]-b[1]);
+  function percentile(q){
+    if(rows.length<12)return null;
+    const index=(rows.length-1)*q,low=Math.floor(index),high=Math.ceil(index);
+    return rows[low][1]+(rows[high][1]-rows[low][1])*(index-low);
+  }
+  const peak=rows.length>=12?rows.at(-1):null;
+  const currentPe=holding.price/input.forwardEps;
+  const horizonEps=positiveNumber(input.horizonForwardEps)?input.horizonForwardEps:null;
+  const eps=horizonEps??input.forwardEps;
+  const unitCost=positiveNumber(holding.cost)&&positiveNumber(holding.quantity)?holding.cost/holding.quantity:null;
+  return {
+    asOf:input.asOf,source:input.source,peakDate:peak?.[0],sampleCount:rows.length,
+    horizon: horizonEps===null?'即期重估':'12 个月情景',
+    cases:[currentPe,percentile(.5),percentile(.9),peak?.[1]??null].map(pe=>{
+      if(pe===null)return null;
+      const target=eps*pe;
+      return {pe,target,upside:target/holding.price-1,fromCost:unitCost===null?null:target/unitCost-1};
+    })
+  };
+}
+
+function renderValuation(D, valuation, {money,pct,esc}) {
+  const target=document.getElementById('valuation');
+  const positions=D.holdings.filter(h=>h.quantity>0&&h.value>0);
+  const total=sum(positions,h=>h.value);
+  const equities=positions.filter(h=>roleOf(h.ticker)!=='reserve');
+  const rows=equities.map(h=>({holding:h,model:valuationCases(h,valuation?.data?.tickers[h.ticker],h.asOf??D.asOf)}));
+  const summaries=['即期重估','12 个月情景'].map(horizon=>{
+    const covered=rows.filter(r=>r.model?.horizon===horizon&&r.model.cases[1]);
+    const coveredValue=sum(covered,r=>r.holding.value);
+    if(!coveredValue)return '';
+    const weightedUpside=sum(covered,r=>r.holding.value*r.model.cases[1].upside)/coveredValue;
+    return '<p><strong>'+horizon+' · 历史中位：'+pct(weightedUpside)+'</strong> · 覆盖账户市值 '+pct(total?coveredValue/total:null)+'</p>';
+  }).join('');
+  const available=rows.some(r=>r.model?.cases[1]);
+  const notice=valuation?.error??(!valuation?.data?'尚未载入 valuation-data.json。请使用同口径的历史远期 P/E 和 EPS 快照。':!available?'没有满足历史样本要求的标的。':'');
+  const table=rows.map(({holding:h,model:m})=>{
+    const cost=positiveNumber(h.cost)?h.cost/h.quantity:null;
+    const details=m?'<small>'+esc(m.horizon)+' · '+esc(m.asOf)+' · '+m.sampleCount+' 点'+(m.source?' · '+esc(m.source):'')+'</small>':'';
+    const cells=valuationScenarios.map((_,i)=>{
+      const c=m?.cases[i];
+      if(!c)return '<td>—</td>';
+      return '<td>'+money(c.target)+' <small>· '+c.pe.toFixed(1)+'×</small><br><small>距现价 '+pct(c.upside)+' · 距成本 '+pct(c.fromCost)+(i===3&&m.peakDate?' · '+esc(m.peakDate):'')+'</small></td>';
+    }).join('');
+    return '<tr><td>'+esc(h.ticker)+'<br>'+(details||'<small>未覆盖</small>')+'</td><td>'+money(h.price)+'</td><td>'+money(cost)+'</td>'+cells+'</tr>';
+  }).join('');
+  target.innerHTML=(notice?'<p role="status" class="notice">'+esc(notice)+'</p>':'')+summaries+
+    '<div class="tablewrap"><table><thead><tr><th>标的</th><th>现价</th><th>每股成本</th>'+valuationScenarios.map(label=>'<th>'+label+'</th>').join('')+'</tr></thead><tbody>'+table+'</tbody></table></div>'+
+    '<p class="notice">目标价 = 情景远期 P/E × 对应 EPS。历史档需至少 12 个不同日期的正远期 P/E 观测。两种期限各自按覆盖标的市值加权，覆盖率分母为全账户市值。价格情景未计派息、费用和税款。</p>';
+}
+if(typeof module!=='undefined')module.exports.valuationCases=valuationCases;

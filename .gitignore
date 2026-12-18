@@ -1,6 +1,7 @@
 # Private input, local exports, and generated analysis.
 *.json
 !schwab-data.example.json
+!valuation-data.example.json
 *.csv
 *.tsv
 *.xlsx

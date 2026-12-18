@@ -1,0 +1,60 @@
+{
+  "tickers": {
+    "DEMO": {
+      "asOf": "2024-12-31",
+      "source": "虚构示例",
+      "forwardEps": 5,
+      "horizonForwardEps": 6,
+      "history": [
+        {
+          "date": "2024-01-01",
+          "forwardPe": 18
+        },
+        {
+          "date": "2024-02-01",
+          "forwardPe": 19
+        },
+        {
+          "date": "2024-03-01",
+          "forwardPe": 20
+        },
+        {
+          "date": "2024-04-01",
+          "forwardPe": 21
+        },
+        {
+          "date": "2024-05-01",
+          "forwardPe": 22
+        },
+        {
+          "date": "2024-06-01",
+          "forwardPe": 23
+        },
+        {
+          "date": "2024-07-01",
+          "forwardPe": 24
+        },
+        {
+          "date": "2024-08-01",
+          "forwardPe": 25
+        },
+        {
+          "date": "2024-09-01",
+          "forwardPe": 26
+        },
+        {
+          "date": "2024-10-01",
+          "forwardPe": 27
+        },
+        {
+          "date": "2024-11-01",
+          "forwardPe": 28
+        },
+        {
+          "date": "2024-12-01",
+          "forwardPe": 29
+        }
+      ]
+    }
+  }
+}
