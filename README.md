@@ -1,82 +1,87 @@
-# Schwab 投资复盘 Kanban
+# Schwab Investment Review Kanban
 
-一个本地运行的美元投资复盘看板。用交易流水和同一截止日的持仓快照计算收益，适合从开户或零持仓起记录的现金账户。
+A local, bilingual dashboard for reviewing USD investment activity. It calculates performance from a transaction ledger and an end-date holdings snapshot.
 
-## 运行
+## Run locally
 
-需要 Python 3 和浏览器。在项目目录运行 `./start.sh`，打开 http://127.0.0.1:8765/。复制 `schwab-data.example.json` 为 `schwab-data.json` 可以体验虚构示例。使用自己的数据时，替换本地 JSON 后刷新页面。
+Requires Python 3 and a browser.
 
-`schwab-data.json` 是私有输入，已加入 `.gitignore`。保持服务绑定在本机，分享或部署时仅使用示例文件。历史分析输出、券商导出文件和截图也应留在本地。Git 忽略规则只适用于未跟踪文件，提交前请检查暂存列表。
+```sh
+./start.sh
+```
 
-## 功能
+Open http://127.0.0.1:8765/. Choose English or Simplified Chinese in the page header. The browser remembers your selection. You can also use `?lang=en` or `?lang=zh-CN`.
 
-- **账户表现**：市值、净入金、收益构成、加权本金和已变现收益年化。
-- **收益明细**：分开显示已实现净收益、按标的累计派息和当前持仓浮盈亏。
-- **当前持仓分析**：按投资角色和标的绘制市值分布，提供历史远期估值回归测算与配置评分。
-- **Kanban**：按是否仍持仓和累计贡献正负分四栏。支持代码搜索、排序及单列 SGOV。点击卡片可查看该标的流水及逐笔 FIFO 卖出估算。
-- **历史流水**：按代码、描述和交易类型筛选，可导出当前筛选到的 CSV。
+To try the dashboard, copy `schwab-data.example.json` to `schwab-data.json`. Replace that local file with your own data and refresh the page. The example transactions, positions, and valuations are fictional. The server binds to loopback.
 
-## 输入结构
+## Features
 
-文件为 UTF-8 JSON，顶层包含 `asOf`、`transactions` 和 `holdings`。金额以 USD 表示，数值字段用 JSON 数字，日期用 `YYYY-MM-DD`。
+1. **Account performance** includes account value, net deposits, realized annualized returns, weighted capital, and a breakdown of gains and cash income.
+2. **Return breakdown** separates realized gains by ticker, historical distributions, and unrealized position returns.
+3. **Portfolio analysis** shows valuation scenarios, allocation by portfolio role and ticker, and a rule-based allocation score.
+4. **Trade review Kanban** groups cards by open or closed position and positive or negative cumulative contribution. Filter by ticker, sort by contribution, market value, or sales count, and optionally separate SGOV. Select a card to inspect its trade history and FIFO estimates.
+5. **Transaction review** summarizes concentration and trading behavior. The ledger supports filtering and CSV export.
 
-| 对象 | 字段 | 含义 |
+## Account data
+
+Store the input as UTF-8 JSON in `schwab-data.json`. Use dates in `YYYY-MM-DD`, numeric JSON values for amounts, and USD throughout. The top-level object contains `asOf` (snapshot date), `transactions` (ledger array), and `holdings` (position array).
+
+| Record | Field | Meaning |
 | --- | --- | --- |
-| 顶层 | `asOf` | 持仓及收益计算截止日 |
-| 顶层 | `transactions`, `holdings` | 交易对象数组、持仓对象数组 |
-| 交易 | `id`, `name`, `ticker` | 唯一流水 ID、描述、标的代码，现金用 `CUR:USD` |
-| 交易 | `date`, `tradeDate` | 结算或记账日期、成交日期；非交易可用记账日 |
-| 交易 | `type`, `subtype` | 类型为 `buy`、`sell`、`transfer`、`cash`、`fee`；派息和利息分别用 `cash/dividend`、`cash/interest` |
-| 交易 | `quantity`, `amount`, `price`, `fees` | 股数、净现金金额、成交单价、费用明细；非交易的股数和价格填 0 |
-| 持仓 | `ticker`, `name`, `quantity`, `price`, `value`, `cost`, `asOf` | 代码、名称、数量、单价、总市值、总成本及快照日期；缺失成本填 `null` |
+| Transaction | `id`, `name`, `ticker` | Unique transaction ID, description, and ticker. Cash uses `CUR:USD`. |
+| Transaction | `date`, `tradeDate` | Settlement or posting date, and execution date. Use the posting date for non-trade records. |
+| Transaction | `type`, `subtype` | Types are `buy`, `sell`, `transfer`, `cash`, and `fee`. Use `cash/dividend` or `cash/interest` for distributions or interest. |
+| Transaction | `quantity`, `amount`, `price`, `fees` | Shares, net cash movement, per-share price, and fee detail. Use zero for non-applicable share or price values. |
+| Holding | `ticker`, `name`, `quantity` | Ticker, description, and shares. |
+| Holding | `price`, `value`, `cost`, `asOf` | Per-share price, market value, total broker cost basis, and quote date. Use `null` for missing cost basis. |
 
-`amount` 用**账户现金流出为正、流入为负**的约定。买入、出金及实际扣费为正，卖出、入金、派息和利息为负。买卖金额应已反映费用，`fees` 用于展示。现金持仓使用 `CUR:USD`，数量和市值填期末现金余额，价格填 1。请先按流水 ID 去重，按标的合并持仓，保留完整的历史入金、成交和现金收入，同一标的在流水和持仓中使用同一码。当前实现面向普通多头股票及 ETF，拆股、做空、多币种和期权需要扩展计算逻辑。
+For `amount`, cash outflows are positive and inflows are negative. Buys, withdrawals, and debits are positive. Sales, deposits, dividends, and interest are negative. Net trade amounts already include fees. For cash, use `CUR:USD`, set price to 1, and set quantity and value to the ending cash balance.
 
-## 计算方法
+Deduplicate transactions by ID and combine holdings by ticker before loading. Include the complete ledger from a zero-position starting point. The supported portfolio is long-only USD equities and ETFs. Splits, short sales, options, and multiple currencies require additional handling.
 
-- **已实现交易收益**：在从零持仓开始、股数可对账且券商成本可用的情况下，用卖出净额减买入总额再加剩余成本。否则，逐笔按 FIFO 匹配，未匹配股数不确认收益。逐笔 FIFO 结果可能和券商实际指定税批不同。
-- **浮盈亏**：期末市值减券商剩余成本。**累计贡献**：已实现交易收益加浮盈亏，再加派息及其他现金收入并减相关扣款。页面会提示现金和持仓对账差异。
-- **已变现收益年化估算**：以修正迪茨的加权本金作分母，每笔资金流按剩余天数加权。分子为已实现交易收益加现金收入并减相关扣款，再按 `(1 + 期间收益率)^(365 / 期间天数) - 1` 年化。含闲置口径使用外部入出金，剔除闲置口径把非 SGOV 投资视作独立组合。该指标专门衡量已变现部分。
-## 持仓角色与评分
+## Return calculations
 
-「当前持仓分析」是第三模块，「交易复盘 Kanban」是第四模块。持仓角色用于描述一笔资产在组合里的用途。看板使用 `dashboard.js` 的 `roleTickers` 手动映射，并按期末市值计算各类权重。
+- **Realized trading gain** uses net proceeds minus purchases plus remaining cost basis when the holdings reconcile and broker basis is available. Individual sale estimates use FIFO. Unmatched shares do not produce a FIFO gain.
+- **Unrealized gain** is market value minus broker cost basis. **Cumulative contribution** combines realized gains, unrealized gains, and cash income, less related adjustments. Reconciliation differences are flagged on the dashboard.
+- **Realized annualized return** divides realized gains and net cash income by Modified Dietz weighted capital, then compounds the period result to a 365-day year. Cash-flow weights are the fraction of the period remaining after each flow. The full account uses external transfers. The invested sleeve treats non-SGOV security buys, sales, distributions, and adjustments as separate flows. This estimate measures realized performance.
 
-| 角色 | 分类依据 |
+## Valuation scenarios
+
+Optionally place `valuation-data.json` next to the dashboard. It contains a `tickers` object keyed by symbol. See `valuation-data.example.json` for a fictional input.
+
+| Field | Meaning |
 | --- | --- |
-| 流动性储备 | 现金、超短期国债 ETF，用于保留流动性 |
-| 核心指数 | 用于承担基础权益敞口的宽基 ETF，例如 S&P 500 或全市场基金 |
-| 防御权益 | 主要为配置较稳定需求和现金流而持有的权益，例如部分必需消费和医疗公司 |
-| 成长权益 | 主要为获取盈利增长或行业成长而持有的权益，包括偏成长的纳指 ETF |
-| 高风险卫星仓 | 杠杆 ETF、高波动主题或集中于单一催化剂的个股 |
+| `asOf` | EPS snapshot date, on or before the holdings quote date. |
+| `source` | Data source or export description. |
+| `forwardEps` | Positive next-12-month EPS estimate as of the valuation snapshot. |
+| `horizonForwardEps` | Optional positive estimate of forward EPS from the 12-month horizon, such as comparable months 13–24 EPS. |
+| `history` | Array of `{date, forwardPe}` observations. Use historical point-in-time estimates from a consistent source. The historical scenarios require at least 12 distinct dates with positive multiples. |
 
-角色取决于持仓用途，同一家公司可能有不同归类。未知标的进入「待分类」，先在 `roleTickers` 补充后才能评分。公开仓库的映射是通用示例，可按自己的账户调整。
+The four scenarios use the current forward multiple, historical median, linearly interpolated P90, and historical peak. Scenario price equals the multiple times the corresponding EPS. Current EPS produces a spot revaluation. Horizon EPS produces a 12-month scenario. Each cell displays the scenario price and the percentage change from both the snapshot price and the per-share broker cost. The peak also shows its observation date.
 
-### 估值回归空间
+Portfolio summaries weight covered tickers by market value and group results by horizon. Coverage is a share of the full account. Price scenarios exclude distributions, fees, and taxes. Unavailable data is shown as uncovered.
 
-将自己的估值数据保存在本地 `valuation-data.json`。按标的填写，格式见 `valuation-data.example.json`。示例全部虚构，页面只加载正式文件名。
+## Portfolio roles and allocation score
 
-| 字段 | 含义 |
+The ticker-to-role mapping lives in `dashboard.js` and can be customized. The public mapping is an example.
+
+| Role | Definition |
 | --- | --- |
-| `tickers` | 以标的代码为键的对象 |
-| `asOf` | EPS 快照日期，格式为 `YYYY-MM-DD`，不得晚于持仓报价日期 |
-| `source` | 数据来源或导出说明 |
-| `forwardEps` | 估值快照当时的未来 12 个月每股盈利预期，正数 |
-| `horizonForwardEps` | 可选，12 个月后视角的未来 12 个月 EPS 预期，例如同口径的第 13–24 个月盈利预期，正数 |
-| `history` | `{date, forwardPe}` 数组，建议使用同一来源过去 3–5 年的月度远期 P/E。每点使用当时可见的 EPS 预期和股价，历史档要求至少 12 个不同日期的正倍数 |
+| Liquidity reserves | Cash and short-term Treasury funds used for liquidity. |
+| Core index | Broad-market equity index exposure. |
+| Defensive equities | Equity positions held for relatively stable demand or cash flows. |
+| Growth equities | Individual stocks or funds with growth-oriented exposure. |
+| Satellite risk | Leveraged exposure or concentrated high-volatility themes. |
+| Unclassified | Tickers requiring a role assignment before a score is shown. |
 
-当前倍数为快照现价除以 `forwardEps`。历史三档分别使用中位数、线性插值 P90、样本峰值，并显示峰值日期。情景价为相应倍数乘以 EPS。填了 `horizonForwardEps` 时使用该值展示 12 个月情景，否则使用 `forwardEps` 展示即期重估。即期情景下，当前估值延续一档等于现价。
-
-距现价涨幅为情景价除以快照现价减 1。距成本收益率为情景价除以每股持仓成本减 1。组合汇总按覆盖标的市值加权，同一组合汇总只比较同一测算期限，覆盖率以全账户正市值为分母。缺少数据、EPS 非正及无法取得可比 P/E 的标的可留空。估值情景只覆盖价格变化，现金、SGOV、派息、费用和税款不计入情景涨幅。两份真实数据 JSON 都应留在本地。
-
-**持仓合理性 · 配置分**  
-三项相加并四舍五入。权重分母为持仓和现金的正市值总和。
-
-| 分项 | 满分 | 扣分规则 |
+| Component | Points | Rule |
 | --- | ---: | --- |
-| 最大单一发行人占比 | 40 | ≤20% 得满分，20%–40% 线性扣分，≥40% 得 0 |
-| 核心指数＋流动性储备 | 30 | ≥40% 得满分，0%–40% 按占比线性给分 |
-| 高风险卫星仓占比 | 30 | ≤5% 得满分，5%–20% 线性扣分，≥20% 得 0 |
+| Largest direct issuer | 40 | Full points at 20% or less, declining linearly to zero at 40%. |
+| Core index plus reserves | 30 | Increases linearly to full points at 40%. |
+| Satellite risk | 30 | Full points at 5% or less, declining linearly to zero at 20%. |
 
-代码把 GOOG 和 GOOGL 合并计算直接发行人集中度，排除流动性储备、核心指数和当前识别的纳指 ETF。配置分的权重和阈值为示例规则。它不穿透基金成分，也不计入账户外资产。同一股票通过多只 ETF 产生的重叠敞口不会反映在分数里。
+GOOG and GOOGL count toward one issuer. The direct issuer check excludes reserves, core index funds, and the configured Nasdaq funds. Scores use example thresholds and do not look through fund holdings or include assets outside the account.
 
-`schwab-data.example.json` 中的全部流水、价格与余额均为虚构示例。
+## Privacy
+
+Keep `schwab-data.json`, `valuation-data.json`, exports, and generated analyses local. The repository ignores private JSON and export formats and tracks only the two fictional JSON examples. Before committing, review staged files. Ignore rules do not remove files already tracked by Git.

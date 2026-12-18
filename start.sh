@@ -1,4 +1,4 @@
 #!/bin/sh
 cd "$(dirname "$0")"
-echo "Schwab 看板：http://127.0.0.1:8765/"
+echo "Schwab dashboard：http://127.0.0.1:8765/"
 exec python3 -m http.server 8765 --bind 127.0.0.1

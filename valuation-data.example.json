@@ -2,7 +2,7 @@
   "tickers": {
     "DEMO": {
       "asOf": "2024-12-31",
-      "source": "虚构示例",
+      "source": "Synthetic example",
       "forwardEps": 5,
       "horizonForwardEps": 6,
       "history": [
