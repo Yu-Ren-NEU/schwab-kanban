@@ -1,0 +1,14 @@
+{
+  "asOf": "2024-12-31",
+  "source": "Synthetic example",
+  "transactions": [
+    {"id":"demo-1","date":"2024-01-02","tradeDate":"2024-01-02","name":"示例入金","ticker":"CUR:USD","type":"transfer","subtype":"transfer","quantity":0,"amount":-1000,"price":0,"fees":0},
+    {"id":"demo-2","date":"2024-02-02","tradeDate":"2024-02-01","name":"示例买入","ticker":"IVV","type":"buy","subtype":"buy","quantity":2,"amount":400,"price":200,"fees":0},
+    {"id":"demo-3","date":"2024-06-05","tradeDate":"2024-06-04","name":"示例卖出","ticker":"IVV","type":"sell","subtype":"sell","quantity":-1,"amount":-220,"price":220,"fees":0},
+    {"id":"demo-4","date":"2024-10-01","tradeDate":"2024-10-01","name":"示例派息","ticker":"IVV","type":"cash","subtype":"dividend","quantity":0,"amount":-3,"price":0,"fees":0}
+  ],
+  "holdings": [
+    {"ticker":"IVV","name":"示例指数持仓","quantity":1,"price":230,"value":230,"cost":200,"asOf":"2024-12-31"},
+    {"ticker":"CUR:USD","name":"示例美元余额","quantity":823,"price":1,"value":823,"cost":823,"asOf":"2024-12-31"}
+  ]
+}

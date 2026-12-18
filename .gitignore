@@ -1,0 +1,15 @@
+# Private input, local exports, and generated analysis.
+*.json
+!schwab-data.example.json
+*.csv
+*.tsv
+*.xlsx
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.zip
+.env*
+.DS_Store
+__pycache__/
