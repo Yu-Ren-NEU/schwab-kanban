@@ -10,7 +10,7 @@ Requires Python 3 and a browser.
 ./start.sh
 ```
 
-Open http://127.0.0.1:8765/. Choose English or Simplified Chinese in the page header. The browser remembers your selection. You can also use `?lang=en` or `?lang=zh-CN`.
+Open http://127.0.0.1:8765/. Click the EN or CN button in the page header to switch languages. The browser remembers your selection. You can also use `?lang=en` or `?lang=zh-CN`.
 
 To try the dashboard, copy `schwab-data.example.json` to `schwab-data.json`. Replace that local file with your own data and refresh the page. The example transactions, positions, and valuations are fictional. The server binds to loopback.
 

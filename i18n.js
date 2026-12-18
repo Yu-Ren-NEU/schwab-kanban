@@ -4,7 +4,7 @@ const chineseLabels = {
   "USD · Local data · read-only": "USD · 本地离线数据 · 不会下单",
   "Account performance": "账户表现",
   "Loading local JSON…": "正在读取本地 JSON…",
-  "Realized annualized return and account size": "已变现收益年化与账户规模",
+  "Annualized returns use realized gains and net cash income": "年化按已实现收益和净现金收入计算",
   "Capital": "本金",
   "Weighted capital comparison": "时间加权本金对比",
   "Return components": "收益构成",
@@ -66,8 +66,7 @@ const chineseLabels = {
   "Cumulative contribution equals net sale proceeds less purchases, plus current value and cash income, less adjustments. Estimated realized trading gains use the remaining broker cost basis where reconciled. Individual sales use FIFO, with same-day purchases first when execution times are unavailable. FIFO may differ from broker tax lots. Net trade amounts already include fees.": "累计贡献 = 卖出净额 − 买入总额 + 当前市值 + 股息/利息 − 调整；已实现汇总 = 卖出净额 − 买入总额 + 券商剩余持仓成本。逐笔卖出按 FIFO 匹配买入，日期内无精确成交时间时买入优先；不代表税务批次，可能与券商成本存在差异。金额已含买卖现金流水中的费用，不重复扣费。",
   "SGOV counts toward the return including reserves. Realized annualized returns use Modified Dietz weighted capital. The numerator includes realized trades, dividends, and interest, less adjustments. The full account uses external transfers as flows. The invested sleeve treats non-SGOV trades, distributions, and adjustments as its flows. Ending values come from the positions snapshot.": "SGOV 作为储备单列，但仍计入含闲置资金账户年化；已变现收益年化沿用修正迪茨的时间加权本金。期间收益率使用「已实现交易收益＋派息及利息－相关调整」除以加权本金，再按复利年化。含闲置口径仅将外部入金/出金视为资金流；剔除闲置口径将非 SGOV 股票及 ETF 的买入、卖出、分红与调整视为独立投资组合的资金流，不含 SGOV 和现金，属于收益率估算而非精确时间加权收益率。期末市值采用 JSON 中的持仓快照。仅凭成交历史无法验证当时是否真的错杀或追高；卡片只提供结果及可核查的行为线索。",
   "Close": "关闭",
-  "JavaScript is disabled. Open this dashboard through the local HTTP server.": "当前预览禁用了 JavaScript。请通过本地 HTTP 服务打开此页面。",
-  "Language": "语言"
+  "JavaScript is disabled. Open this dashboard through the local HTTP server.": "当前预览禁用了 JavaScript。请通过本地 HTTP 服务打开此页面。"
 };
 const languageKey = 'schwab-kanban-language';
 let selectedLanguage = document.documentElement.lang;
@@ -79,28 +78,45 @@ try {
 }
 const requestedLanguage = new URLSearchParams(location.search).get('lang');
 if (requestedLanguage === 'en' || requestedLanguage === 'zh-CN') selectedLanguage = requestedLanguage;
-document.documentElement.lang = selectedLanguage;
 const translate = (english, chinese) => selectedLanguage === 'zh-CN' ? chinese : english;
-if (selectedLanguage === 'zh-CN') {
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) {
-    const node = walker.currentNode;
-    const label = chineseLabels[node.textContent.trim()];
-    if (label) node.textContent = node.textContent.replace(node.textContent.trim(), label);
-  }
-  for (const input of document.querySelectorAll('[placeholder]')) {
-    input.placeholder = chineseLabels[input.placeholder] ?? input.placeholder;
+const textLabels = [];
+const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+while (walker.nextNode()) {
+  const node = walker.currentNode;
+  const english = node.textContent.trim();
+  if (Object.hasOwn(chineseLabels, english)) {
+    textLabels.push({node, english: node.textContent, chinese: node.textContent.replace(english, chineseLabels[english])});
   }
 }
-const languageSelect = document.getElementById('uiLanguage');
-languageSelect.value = selectedLanguage;
-languageSelect.addEventListener('change', () => {
+const placeholders = [...document.querySelectorAll('[placeholder]')].map(input => ({
+  input, english: input.placeholder, chinese: chineseLabels[input.placeholder] ?? input.placeholder
+}));
+
+const languageToggle = document.getElementById('uiLanguage');
+function renderLanguage() {
+  document.documentElement.lang = selectedLanguage;
+  for (const label of textLabels) label.node.textContent = translate(label.english, label.chinese);
+  for (const label of placeholders) label.input.placeholder = translate(label.english, label.chinese);
+  const switchLabel = translate(
+    'Current language: English. Switch to Simplified Chinese.',
+    '当前语言为简体中文。切换到英文。'
+  );
+  languageToggle.textContent = translate('EN', 'CN');
+  languageToggle.setAttribute('aria-label', switchLabel);
+  languageToggle.title = switchLabel;
+}
+
+renderLanguage();
+languageToggle.addEventListener('click', () => {
+  selectedLanguage = translate('zh-CN', 'en');
   try {
-    localStorage.setItem(languageKey, languageSelect.value);
+    localStorage.setItem(languageKey, selectedLanguage);
   } catch {
-    // Use the URL when browser storage is blocked.
+    // The URL also records the current language.
   }
   const url = new URL(location.href);
-  url.searchParams.set('lang', languageSelect.value);
-  location.assign(url);
+  url.searchParams.set('lang', selectedLanguage);
+  history.replaceState(history.state, '', url);
+  renderLanguage();
+  document.dispatchEvent(new Event('dashboard-language-change'));
 });

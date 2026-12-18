@@ -90,12 +90,12 @@ function renderOverview(D,{money,pct,cls,val,esc},valuation){
 if(typeof module!=='undefined')module.exports={analyze,dietz};
 
 const roles = {
-  reserve: {name:ui('Liquidity reserves','流动性储备'), color:'#8d9baa'},
-  core: {name:ui('Core index','核心指数'), color:'#709de5'},
-  defensive: {name:ui('Defensive equities','防御权益'), color:'#47b99c'},
-  growth: {name:ui('Growth equities','成长权益'), color:'#ba91f1'},
-  satellite: {name:ui('Satellite risk','高风险卫星仓'), color:'#eaa85e'},
-  unknown: {name:ui('Unclassified','待分类'), color:'#71717a'}
+  reserve: {get name(){return ui('Liquidity reserves','流动性储备')}, color:'#8d9baa'},
+  core: {get name(){return ui('Core index','核心指数')}, color:'#709de5'},
+  defensive: {get name(){return ui('Defensive equities','防御权益')}, color:'#47b99c'},
+  growth: {get name(){return ui('Growth equities','成长权益')}, color:'#ba91f1'},
+  satellite: {get name(){return ui('Satellite risk','高风险卫星仓')}, color:'#eaa85e'},
+  unknown: {get name(){return ui('Unclassified','待分类')}, color:'#71717a'}
 };
 const roleTickers = {
   reserve:['CUR:USD','SGOV'],
@@ -155,7 +155,7 @@ async function loadValuation() {
   }
 }
 
-const valuationScenarios=[ui('Current multiple','当前估值延续'),ui('Historical median','历史中位'),ui('Historical P90','历史偏高 P90'),ui('Historical peak','历史峰值')];
+const valuationScenarios=()=>[ui('Current multiple','当前估值延续'),ui('Historical median','历史中位'),ui('Historical P90','历史偏高 P90'),ui('Historical peak','历史峰值')];
 const positiveNumber = n => typeof n==='number' && Number.isFinite(n) && n>0;
 const dateOnly = s => typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s));
 
@@ -208,7 +208,7 @@ function renderValuation(D, valuation, {money,pct,esc}) {
   const table=rows.map(({holding:h,model:m})=>{
     const cost=positiveNumber(h.cost)?h.cost/h.quantity:null;
     const details=m?'<small>'+esc(m.horizon)+' · '+esc(m.asOf)+' · '+m.sampleCount+ui(' observations',' 点')+(m.source?' · '+esc(m.source):'')+'</small>':'';
-    const cells=valuationScenarios.map((_,i)=>{
+    const cells=valuationScenarios().map((_,i)=>{
       const c=m?.cases[i];
       if(!c)return '<td>—</td>';
       return '<td>'+money(c.target)+' <small>· '+c.pe.toFixed(1)+ui('×</small><br><small>Vs. price ','×</small><br><small>距现价 ')+pct(c.upside)+ui(' · Vs. cost ',' · 距成本 ')+pct(c.fromCost)+(i===3&&m.peakDate?' · '+esc(m.peakDate):'')+'</small></td>';
@@ -216,7 +216,7 @@ function renderValuation(D, valuation, {money,pct,esc}) {
     return '<tr><td>'+esc(h.ticker)+'<br>'+(details||ui('<small>Uncovered</small>','<small>未覆盖</small>'))+'</td><td>'+money(h.price)+'</td><td>'+money(cost)+'</td>'+cells+'</tr>';
   }).join('');
   target.innerHTML=(notice?'<p role="status" class="notice">'+esc(notice)+'</p>':'')+summaries+
-    ui('<div class="tablewrap"><table><thead><tr><th>Ticker</th><th>Price</th><th>Cost per share</th>','<div class="tablewrap"><table><thead><tr><th>标的</th><th>现价</th><th>每股成本</th>')+valuationScenarios.map(label=>'<th>'+label+'</th>').join('')+'</tr></thead><tbody>'+table+'</tbody></table></div>'+
+    ui('<div class="tablewrap"><table><thead><tr><th>Ticker</th><th>Price</th><th>Cost per share</th>','<div class="tablewrap"><table><thead><tr><th>标的</th><th>现价</th><th>每股成本</th>')+valuationScenarios().map(label=>'<th>'+label+'</th>').join('')+'</tr></thead><tbody>'+table+'</tbody></table></div>'+
     ui('<p class="notice">Scenario price equals forward P/E times the corresponding EPS. Historical cases require positive observations on at least 12 dates. Each horizon uses market-value weights among covered positions. Coverage is a share of the full account. Price scenarios exclude distributions, fees, and taxes.</p>','<p class="notice">目标价 = 情景远期 P/E × 对应 EPS。历史档需至少 12 个不同日期的正远期 P/E 观测。两种期限各自按覆盖标的市值加权，覆盖率分母为全账户市值。价格情景未计派息、费用和税款。</p>');
 }
 if(typeof module!=='undefined')module.exports.valuationCases=valuationCases;
